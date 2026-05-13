@@ -68,7 +68,7 @@ class CardController extends Controller {
 		$done = array_key_exists('done', $this->request->getParams())
 			? new OptionalNullableValue($this->request->getParam('done', null))
 			: null;
-		return $this->cardService->update($id, $title, $stackId, $type, $this->userId, $description, $order, $duedate, $deletedAt, $archived, $done);
+		return $this->cardService->update($id, $title, $stackId, $type, $this->userId, $description, $order, new OptionalNullableValue($duedate), $deletedAt, $archived, $done);
 	}
 
 	#[NoAdminRequired]

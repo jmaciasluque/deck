@@ -37,6 +37,7 @@ use OCA\Deck\Db\LabelMapper;
 use OCA\Deck\Db\Stack;
 use OCA\Deck\Db\StackMapper;
 use OCA\Deck\Model\CardDetails;
+use OCA\Deck\Model\OptionalNullableValue;
 use OCA\Deck\Notification\NotificationHelper;
 use OCA\Deck\StatusException;
 use OCA\Deck\Validators\CardServiceValidator;
@@ -370,6 +371,115 @@ class CardServiceTest extends TestCase {
 		$this->assertEquals(999, $actual->getOrder());
 		$this->assertEquals('foo', $actual->getDescription());
 		$this->assertEquals(new \DateTime('2017-01-01T00:00:00+00:00'), $actual->getDuedate());
+	}
+
+	public function testUpdateWithPartialPayloadKeepsExistingValues() {
+		$duedate = new \DateTime('2017-01-01T00:00:00+00:00');
+		$done = new \DateTime('2017-01-02T00:00:00+00:00');
+		$card = Card::fromParams([
+			'id' => 123,
+			'title' => 'Card title',
+			'description' => 'existing description',
+			'archived' => 'false',
+			'stackId' => 234,
+			'type' => 'plain',
+			'owner' => 'admin',
+			'order' => 999,
+			'duedate' => $duedate,
+			'done' => $done,
+		]);
+		$stack = Stack::fromParams([
+			'id' => 234,
+			'boardId' => 1337,
+		]);
+
+		$this->cardMapper->expects($this->once())->method('find')->with(123)->willReturn($card);
+		$this->cardMapper->expects($this->once())->method('update')->willReturnCallback(function ($c) {
+			return $c;
+		});
+		$this->cardMapper->expects($this->any())->method('findBoardId')->willReturn(1337);
+		$this->stackMapper->expects($this->any())->method('findBoardId')->willReturn(1337);
+		$this->stackMapper->expects($this->once())
+			->method('find')
+			->with(234)
+			->willReturn($stack);
+		$this->boardService->expects($this->any())
+			->method('find')
+			->willReturn(new Board());
+		$this->attachmentService->expects($this->any())
+			->method('count')
+			->willReturn(0);
+		$this->commentsManager->expects($this->any())
+			->method('getNumberOfCommentsForObject')
+			->willReturn(0);
+		$this->labelMapper->expects($this->any())
+			->method('findAssignedLabelsForCards')
+			->willReturn([]);
+		$this->assignedUsersMapper->expects($this->any())
+			->method('findIn')
+			->willReturn([]);
+		$this->referenceManager->expects($this->any())
+			->method('extractReferences')
+			->willReturn([]);
+
+		$actual = $this->cardService->update(123, 'newtitle');
+		$this->assertEquals('newtitle', $actual->getTitle());
+		$this->assertEquals(234, $actual->getStackId());
+		$this->assertEquals('plain', $actual->getType());
+		$this->assertEquals(999, $actual->getOrder());
+		$this->assertEquals('existing description', $actual->getDescription());
+		$this->assertEquals($duedate, $actual->getDuedate());
+		$this->assertEquals($done, $actual->getDone());
+	}
+
+	public function testUpdateCanExplicitlyClearDuedate() {
+		$duedate = new \DateTime('2017-01-01T00:00:00+00:00');
+		$card = Card::fromParams([
+			'id' => 123,
+			'title' => 'Card title',
+			'archived' => 'false',
+			'stackId' => 234,
+			'type' => 'plain',
+			'owner' => 'admin',
+			'order' => 999,
+			'duedate' => $duedate,
+		]);
+		$stack = Stack::fromParams([
+			'id' => 234,
+			'boardId' => 1337,
+		]);
+
+		$this->cardMapper->expects($this->once())->method('find')->with(123)->willReturn($card);
+		$this->cardMapper->expects($this->once())->method('update')->willReturnCallback(function ($c) {
+			return $c;
+		});
+		$this->cardMapper->expects($this->any())->method('findBoardId')->willReturn(1337);
+		$this->stackMapper->expects($this->any())->method('findBoardId')->willReturn(1337);
+		$this->stackMapper->expects($this->once())
+			->method('find')
+			->with(234)
+			->willReturn($stack);
+		$this->boardService->expects($this->any())
+			->method('find')
+			->willReturn(new Board());
+		$this->attachmentService->expects($this->any())
+			->method('count')
+			->willReturn(0);
+		$this->commentsManager->expects($this->any())
+			->method('getNumberOfCommentsForObject')
+			->willReturn(0);
+		$this->labelMapper->expects($this->any())
+			->method('findAssignedLabelsForCards')
+			->willReturn([]);
+		$this->assignedUsersMapper->expects($this->any())
+			->method('findIn')
+			->willReturn([]);
+		$this->referenceManager->expects($this->any())
+			->method('extractReferences')
+			->willReturn([]);
+
+		$actual = $this->cardService->update(123, null, null, null, null, null, null, new OptionalNullableValue(null));
+		$this->assertNull($actual->getDuedate());
 	}
 
 	public function testUpdateArchived() {

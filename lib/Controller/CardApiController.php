@@ -88,8 +88,18 @@ class CardApiController extends ApiController {
 	#[NoAdminRequired]
 	#[CORS]
 	#[NoCSRFRequired]
-	public function update(string $title, $type, string $owner, string $description = '', int $order = 0, $duedate = null, $archived = null): DataResponse {
-		$done = array_key_exists('done', $this->request->getParams()) ? new OptionalNullableValue($this->request->getParam('done', null)) : null;
+	public function update(
+		?string $title = null,
+		?string $type = null,
+		?string $owner = null,
+		?string $description = null,
+		?int $order = null,
+		$duedate = null,
+		?bool $archived = null,
+	): DataResponse {
+		$params = $this->request->getParams();
+		$duedate = array_key_exists('duedate', $params) ? new OptionalNullableValue($duedate) : null;
+		$done = array_key_exists('done', $params) ? new OptionalNullableValue($params['done']) : null;
 		$card = $this->cardService->update($this->request->getParam('cardId'), $title, $this->request->getParam('stackId'), $type, $owner, $description, $order, $duedate, 0, $archived, $done);
 		return new DataResponse($card, HTTP::STATUS_OK);
 	}

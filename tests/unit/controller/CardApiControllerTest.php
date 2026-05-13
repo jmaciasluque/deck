@@ -105,6 +105,10 @@ class CardApiControllerTest extends \Test\TestCase {
 		$card->setId($this->cardExample['id']);
 		$card->setStackId($this->stackExample['id']);
 
+		$this->request->expects($this->once())
+			->method('getParams')
+			->willReturn([]);
+
 		$this->request->expects($this->exactly(2))
 			->method('getParam')
 			->withConsecutive(
@@ -120,6 +124,34 @@ class CardApiControllerTest extends \Test\TestCase {
 
 		$expected = new DataResponse($card, HTTP::STATUS_OK);
 		$actual = $this->controller->update('title', 'plain', $this->userId, 'description', 0, null);
+		$this->assertEquals($expected, $actual);
+	}
+
+	public function testUpdateWithPartialPayload() {
+		$card = new Card();
+		$card->setId($this->cardExample['id']);
+		$card->setStackId($this->stackExample['id']);
+
+		$this->request->expects($this->once())
+			->method('getParams')
+			->willReturn([]);
+
+		$this->request->expects($this->exactly(2))
+			->method('getParam')
+			->withConsecutive(
+				['cardId'],
+				['stackId']
+			)->willReturnonConsecutiveCalls(
+				$this->cardExample['id'],
+				$this->stackExample['id']);
+
+		$this->cardService->expects($this->once())
+			->method('update')
+			->with($this->cardExample['id'], null, $this->stackExample['id'], null, null, null, null, null, 0, null, null)
+			->willReturn($card);
+
+		$expected = new DataResponse($card, HTTP::STATUS_OK);
+		$actual = $this->controller->update();
 		$this->assertEquals($expected, $actual);
 	}
 

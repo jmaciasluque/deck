@@ -27,6 +27,7 @@ declare(strict_types=1);
 namespace OCA\Deck\Controller;
 
 use OCA\Deck\Db\Card;
+use OCA\Deck\Model\OptionalNullableValue;
 use OCA\Deck\Service\AssignmentService;
 use OCA\Deck\Service\CardService;
 use OCP\IRequest;
@@ -76,7 +77,18 @@ class CardControllerTest extends TestCase {
 		$card = $this->createMock(Card::class);
 		$this->cardService->expects($this->once())
 			->method('update')
-			->with(1, 'title', 3, 'text', $this->userId, 'foo', 5, '2017-01-01 00:00:00')
+			->with(
+				1,
+				'title',
+				3,
+				'text',
+				$this->userId,
+				'foo',
+				5,
+				$this->callback(function (OptionalNullableValue $duedate): bool {
+					return $duedate->getValue() === '2017-01-01 00:00:00';
+				})
+			)
 			->willReturn($card);
 		$this->assertEquals($card, $this->controller->update(1, 'title', 3, 'text', 5, 'foo', '2017-01-01 00:00:00', null));
 	}

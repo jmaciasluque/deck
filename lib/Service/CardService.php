@@ -233,16 +233,36 @@ class CardService {
 	 * @throws \OCP\AppFramework\Db\MultipleObjectsReturnedException
 	 * @throws BadRequestException
 	 */
-	public function update(int $id, string $title, int $stackId, string $type, string $owner, string $description = '', int $order = 0, ?string $duedate = null, ?int $deletedAt = null, ?bool $archived = null, ?OptionalNullableValue $done = null): Card {
-		$this->cardServiceValidator->check(compact('id', 'title', 'stackId', 'type', 'owner', 'order'));
-
+	public function update(
+		int $id,
+		?string $title = null,
+		?int $stackId = null,
+		?string $type = null,
+		?string $owner = null,
+		?string $description = null,
+		?int $order = null,
+		string|OptionalNullableValue|null $duedate = null,
+		?int $deletedAt = null,
+		?bool $archived = null,
+		?OptionalNullableValue $done = null,
+	): Card {
+		$this->cardServiceValidator->check(compact('id'));
 		$this->permissionService->checkPermission($this->cardMapper, $id, Acl::PERMISSION_EDIT, allowDeletedCard: true);
+		$card = $this->cardMapper->find($id);
+
+		$title ??= $card->getTitle();
+		$stackId ??= $card->getStackId();
+		$type ??= $card->getType();
+		$owner ??= $card->getOwner();
+		$description ??= $card->getDescription() ?? '';
+		$order ??= $card->getOrder() ?? 0;
+
+		$this->cardServiceValidator->check(compact('id', 'title', 'stackId', 'type', 'owner', 'order'));
 		$this->permissionService->checkPermission($this->stackMapper, $stackId, Acl::PERMISSION_EDIT);
 
 		if ($this->boardService->isArchived($this->cardMapper, $id)) {
 			throw new StatusException('Operation not allowed. This board is archived.');
 		}
-		$card = $this->cardMapper->find($id);
 		if ($archived !== null && $card->getArchived() && $archived === true) {
 			throw new StatusException('Operation not allowed. This card is archived.');
 		}
@@ -274,14 +294,17 @@ class CardService {
 		$card->setStackId($stackId);
 		$card->setType($type);
 		$card->setOrder($order);
-		$card->setDuedate($duedate ? new \DateTime($duedate) : null);
 		$resetDuedateNotification = false;
-		if (
-			$card->getDuedate() === null ||
-			($card->getDuedate()) != ($changes->getBefore()->getDuedate())
-		) {
-			$card->setNotified(false);
-			$resetDuedateNotification = true;
+		if ($duedate instanceof OptionalNullableValue || $duedate !== null) {
+			$duedateValue = $duedate instanceof OptionalNullableValue ? $duedate->getValue() : $duedate;
+			$card->setDuedate($duedateValue ? new \DateTime($duedateValue) : null);
+			if (
+				$card->getDuedate() === null ||
+				($card->getDuedate()) != ($changes->getBefore()->getDuedate())
+			) {
+				$card->setNotified(false);
+				$resetDuedateNotification = true;
+			}
 		}
 
 		if ($deletedAt !== null) {
@@ -292,8 +315,6 @@ class CardService {
 		}
 		if ($done !== null) {
 			$card->setDone($done->getValue());
-		} else {
-			$card->setDone(null);
 		}
 
 
